@@ -42,6 +42,14 @@ h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0}
 label.tog{display:flex;gap:6px;align-items:center;font-weight:600;min-height:40px}
 label.tog input{width:20px;height:20px;accent-color:var(--ink)}
 #status{font-size:14px;color:var(--mute);margin:0}
+.sync{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mute);min-height:40px;padding:0 4px}
+.sync i{width:10px;height:10px;border-radius:50%;background:#1a9e55;flex:none}
+.sync[data-state=busy] i{background:var(--amber);animation:pulse 1.2s ease-in-out infinite}
+.sync[data-state=slow] i,.sync[data-state=off] i{background:var(--red)}
+.sync[data-state=off],.sync[data-state=slow]{color:var(--ink)}
+@keyframes pulse{50%{opacity:.35}}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.gbtn:disabled{opacity:.45;cursor:not-allowed}
 #status.warn{color:var(--red)}
 
 main{padding:18px 0 40px}
@@ -136,6 +144,8 @@ dialog input,dialog select,dialog textarea{min-height:44px;border:1px solid var(
     <label class="tog"><input type="checkbox" id="showDone"> <span data-i="showDone">Show done</span></label>
     <button class="btn" id="namesBtn" type="button" data-i="names">Names</button>
    </span>
+   <span class="sync" id="sync" role="status" aria-live="polite" hidden data-state="busy"><i></i><span id="syncText"></span></span>
+   <button class="btn" id="installBtn" type="button" hidden data-i="install">Install app</button>
    <button class="btn" id="accessBtn" type="button" hidden><span data-i="access">Access</span><span class="badge" id="pendingCount" hidden>0</span></button>
    <div class="seg" role="group" aria-label="Language" id="lang">
     <button type="button" data-l="en" aria-pressed="true">EN</button>
@@ -213,6 +223,21 @@ dialog input,dialog select,dialog textarea{min-height:44px;border:1px solid var(
  </form>
 </dialog>
 
+<dialog id="installDlg">
+ <form method="dialog">
+  <div class="acts top">
+   <h3 data-i="installTitle">Install on this phone</h3>
+   <button type="submit" class="btn" data-i="close">Close</button>
+  </div>
+  <ol class="steps">
+   <li data-i="ios1">Open this page in Safari.</li>
+   <li data-i="ios2">Tap the Share button (the square with an arrow).</li>
+   <li data-i="ios3">Choose “Add to Home Screen”, then “Add”.</li>
+  </ol>
+  <p class="sub" data-i="iosAfter">It then opens like an app, full screen, and works offline.</p>
+ </form>
+</dialog>
+
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastBtn" data-i="undo">Undo</button></div>
 
 <script type="module">
@@ -220,7 +245,7 @@ import {
   initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   onAuthStateChanged, signOut, connectAuthEmulator, signInWithCredential,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
-  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
+  doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, terminate, clearIndexedDbPersistence
 } from '/vendor/firebase.js';
 
 const T={
@@ -231,7 +256,11 @@ const T={
   title:(h,a)=>`${h} & ${a}'s priorities`,everyone:'Everyone',both:'Both',bothUs:'Both of us',anyone:'Anyone',unassigned:'Unassigned',
   addPh:'Add a task',add:'Add',nothing:'Nothing here.',overdue:'Overdue · ',dueOn:'Due ',dragMove:'Drag to move',markDone:'Mark done',del:'Delete task',
   done:'Done: ',deleted:'Deleted: ',showFor:'Show tasks for',assignTo:'Assign to',
-  connecting:'Loading your shared board…',offline:"You're offline. Changes are saved and will sync when you're back online.",
+  connecting:'Connecting…',offline:'Offline',offPending:n=>`Offline · ${n} ${n===1?'change':'changes'} saved here, will sync`,saving:n=>`Saving ${n} ${n===1?'change':'changes'}…`,
+  slow:'Slow connection · showing saved copy',synced:'All changes saved',offHelp:"Your changes are kept on this device and sync automatically once you're back online. You can close the app.",
+  goneElsewhere:'That task was deleted on another device.',outPending:n=>`${n} ${n===1?'change hasn\'t':'changes haven\'t'} synced yet and will be lost if you sign out now. Sign out anyway?`,
+  gOffline:"You're offline. Connect to the internet to sign in.",gOfflineWait:"You're offline. Connect once to finish signing in on this device.",
+  install:'Install app',installTitle:'Install on this phone',ios1:'Open this page in Safari.',ios2:'Tap the Share button (the square with an arrow).',ios3:'Choose “Add to Home Screen”, then “Add”.',iosAfter:'It then opens like an app, full screen, and works offline.',
   saveErr:"Couldn't save: ",loadErr:"Couldn't load tasks: ",
   signOut:'Sign out',access:'Access',accessTitle:'Who can use this board',accessIntro:'People who sign in wait here until you approve them.',close:'Close',
   pendingH:'Waiting for approval',approvedH:'Has access',deniedH:'Denied',noOne:'No one yet.',
@@ -249,7 +278,11 @@ const T={
   title:(h,a)=>`Prioritäten von ${h} & ${a}`,everyone:'Alle',both:'Beide',bothUs:'Wir beide',anyone:'Niemand bestimmt',unassigned:'Nicht zugewiesen',
   addPh:'Aufgabe hinzufügen',add:'Hinzufügen',nothing:'Hier ist nichts.',overdue:'Überfällig · ',dueOn:'Fällig ',dragMove:'Zum Verschieben ziehen',markDone:'Als erledigt markieren',del:'Aufgabe löschen',
   done:'Erledigt: ',deleted:'Gelöscht: ',showFor:'Aufgaben zeigen für',assignTo:'Zuweisen an',
-  connecting:'Gemeinsame Liste wird geladen…',offline:'Du bist offline. Änderungen werden gespeichert und synchronisiert, sobald du wieder online bist.',
+  connecting:'Verbinde…',offline:'Offline',offPending:n=>`Offline · ${n} ${n===1?'Änderung':'Änderungen'} hier gespeichert, wird synchronisiert`,saving:n=>`${n} ${n===1?'Änderung wird':'Änderungen werden'} gespeichert…`,
+  slow:'Langsame Verbindung · gespeicherte Kopie',synced:'Alles gespeichert',offHelp:'Deine Änderungen bleiben auf diesem Gerät und werden automatisch synchronisiert, sobald du wieder online bist. Du kannst die App schließen.',
+  goneElsewhere:'Diese Aufgabe wurde auf einem anderen Gerät gelöscht.',outPending:n=>`${n} ${n===1?'Änderung ist':'Änderungen sind'} noch nicht synchronisiert und gehen beim Abmelden verloren. Trotzdem abmelden?`,
+  gOffline:'Du bist offline. Verbinde dich mit dem Internet, um dich anzumelden.',gOfflineWait:'Du bist offline. Verbinde dich einmal, um die Anmeldung auf diesem Gerät abzuschließen.',
+  install:'App installieren',installTitle:'Auf diesem Handy installieren',ios1:'Öffne diese Seite in Safari.',ios2:'Tippe auf „Teilen“ (das Quadrat mit Pfeil).',ios3:'Wähle „Zum Home-Bildschirm“, dann „Hinzufügen“.',iosAfter:'Danach öffnet sie sich wie eine App, im Vollbild, und funktioniert offline.',
   saveErr:'Speichern fehlgeschlagen: ',loadErr:'Aufgaben konnten nicht geladen werden: ',
   signOut:'Abmelden',access:'Zugang',accessTitle:'Wer diese Liste nutzen darf',accessIntro:'Neue Personen warten hier, bis du sie freigibst.',close:'Schließen',
   pendingH:'Wartet auf Freigabe',approvedH:'Hat Zugang',deniedH:'Abgelehnt',noOne:'Noch niemand.',
@@ -281,8 +314,17 @@ const gLogo='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d=
 
 /* ---------- Firebase ---------- */
 const local=['localhost','127.0.0.1'].includes(location.hostname);
-let cfg={};
-try{const r=await fetch('/__/firebase/init.json');if(r.ok)cfg=await r.json()}catch{}
+// The project config comes from Firebase Hosting. Keep a copy so the app starts
+// offline or on a slow connection without waiting for the network.
+const fetchCfg=()=>Promise.race([
+ fetch('/__/firebase/init.json',{cache:'no-store'}).then(r=>r.ok?r.json():null),
+ new Promise(r=>setTimeout(()=>r(null),8000))
+]).catch(()=>null);
+let cfg=null;
+try{cfg=JSON.parse(localStorage.getItem('eisen-cfg')||'null')}catch{}
+if(cfg)fetchCfg().then(c=>{if(c?.projectId)try{localStorage.setItem('eisen-cfg',JSON.stringify(c))}catch{}});
+else{cfg=await fetchCfg();if(cfg?.projectId)try{localStorage.setItem('eisen-cfg',JSON.stringify(cfg))}catch{}}
+cfg=cfg||{};
 if(local)cfg={apiKey:'demo-key',authDomain:location.host,...cfg,projectId:cfg.projectId||'demo-todo'};
 // On our own domain, sign-in runs through this site's /__/auth/handler, which keeps
 // Safari and installed iPhone apps happy (no third-party storage needed).
@@ -331,7 +373,7 @@ function applyLang(){
  const eq=$('e-q'),v=eq.value;eq.innerHTML=QK.map(k=>`<option value="${k}">${esc(t.q[k][0])}</option>`).join('');eq.value=v||'do';
  $('filter').setAttribute('aria-label',t.showFor);
  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));
- showStatus();renderPeople();render();renderGate();renderAccess();
+ showStatus();renderSync();renderPeople();render();renderGate();renderAccess();
 }
 function whoOpts(){const t=L();return [['',t.anyone],['h',people.h],['a',people.a],['both',t.bothUs]]}
 function renderPeople(){
@@ -364,17 +406,34 @@ function render(){
  }
 }
 
-/* ---------- status line ---------- */
+/* ---------- status line (errors) ---------- */
 function status(key,warn,extra){statusKey=key;statusWarn=!!warn;statusExtra=extra||'';showStatus()}
 function showStatus(){const s=$('status');s.textContent=statusKey?L()[statusKey]+statusExtra:'';s.classList.toggle('warn',statusWarn);s.hidden=!statusKey}
-addEventListener('offline',()=>{if(ready)status('offline',true)});
-addEventListener('online',()=>{if(statusKey==='offline')status('')});
+
+/* ---------- sync indicator ----------
+   Firestore keeps every change on this device first (IndexedDB) and sends it when it can,
+   so nothing is lost offline, on a slow connection or if the app is closed before it syncs. */
+let sync={pending:0,fromCache:true,since:Date.now()};
+let online=navigator.onLine;
+function renderSync(){
+ const t=L(),el=$('sync'),p=sync.pending;
+ let state,text;
+ if(!online){state='off';text=p?t.offPending(p):t.offline}
+ else if(p){state='busy';text=t.saving(p)}
+ else if(sync.fromCache){state=Date.now()-sync.since>4000?'slow':'busy';text=state==='slow'?t.slow:t.connecting}
+ else{state='ok';text=t.synced}
+ el.dataset.state=state;$('syncText').textContent=text;
+ el.title=state==='off'||state==='slow'?t.offHelp:'';
+}
+addEventListener('offline',()=>{online=false;renderSync()});
+addEventListener('online',()=>{online=true;sync.since=Date.now();renderSync()});
+setInterval(()=>{if(gateState==='board'&&sync.fromCache)renderSync()},2000);
 
 /* ---------- sign-in gate ---------- */
 function renderGate(){
  const t=L(),g=$('gateIn');
  const onBoard=gateState==='board';
- $('gate').hidden=onBoard;$('board').hidden=!onBoard;$('boardTools').hidden=!onBoard;$('intro').hidden=!onBoard;
+ $('gate').hidden=onBoard;$('board').hidden=!onBoard;$('boardTools').hidden=!onBoard;$('intro').hidden=!onBoard;$('sync').hidden=!onBoard;
  $('outBtn').hidden=!me;$('accessBtn').hidden=!isAdmin;
  if(me?.photoURL){$('meImg').src=me.photoURL;$('meImg').hidden=false}else $('meImg').hidden=true;
  $('outBtn').title=me?t.signedInAs+(me.email||''):'';
@@ -382,59 +441,105 @@ function renderGate(){
  const err=gateErr?`<p class="err">${esc(gateErr)}</p>`:'';
  const uid=me?`<p class="uid">${esc(t.uid)}: <code>${esc(me.uid)}</code></p>`:'';
  const who=me?.email?`<p>${esc(t.signedInAs)}<strong>${esc(me.email)}</strong></p>`:'';
- if(gateState==='loading')g.innerHTML=`<p>${t.loading}</p>`;
- else if(gateState==='signedOut')g.innerHTML=`<h2>${t.gSignedOutH}</h2><p>${t.gSignedOutP}</p><button type="button" class="gbtn" id="signInBtn">${gLogo}${t.gSignIn}</button>${err}`;
- else if(gateState==='pending')g.innerHTML=`<h2>${t.gPendingH}</h2><p>${esc(t.gPendingP(me?.displayName?.split(' ')[0]||''))}</p>${who}${uid}${err}`;
+ const off=online?'':`<p class="err">${t.gOffline}</p>`;
+ if(gateState==='loading')g.innerHTML=`<p>${online?t.loading:t.gOfflineWait}</p>`;
+ else if(gateState==='signedOut')g.innerHTML=`<h2>${t.gSignedOutH}</h2><p>${t.gSignedOutP}</p><button type="button" class="gbtn" id="signInBtn" ${online?'':'disabled'}>${gLogo}${t.gSignIn}</button>${off}${err}`;
+ else if(gateState==='pending')g.innerHTML=`<h2>${t.gPendingH}</h2><p>${esc(t.gPendingP(me?.displayName?.split(' ')[0]||''))}</p>${who}${uid}${off}${err}`;
  else if(gateState==='denied')g.innerHTML=`<h2>${t.gDeniedH}</h2><p>${t.gDeniedP}</p>${who}<button type="button" class="btn" id="otherBtn">${t.gOther}</button>${uid}`;
  else g.innerHTML=`<h2>${t.gErrH}</h2>${err}${who}${uid}`;
  $('signInBtn')&&($('signInBtn').onclick=signIn);
- $('otherBtn')&&($('otherBtn').onclick=()=>signOut(auth).then(signIn));
+ $('otherBtn')&&($('otherBtn').onclick=()=>signOutHere().then(signIn));
 }
 function gate(state,errText){gateState=state;if(errText!==undefined)gateErr=errText;renderGate()}
-$('outBtn').onclick=()=>signOut(auth);
+addEventListener('online',()=>gateState!=='board'&&renderGate());
+addEventListener('offline',()=>gateState!=='board'&&renderGate());
+
+// Signing out also wipes this device's copy of the board, unless changes are still waiting to sync.
+async function signOutHere(){
+ if(sync.pending&&!confirm(L().outPending(sync.pending)))return;
+ const uid=me?.uid;
+ await signOut(auth);
+ try{localStorage.removeItem('eisen-access-'+uid)}catch{}
+ try{await terminate(db);await clearIndexedDbPersistence(db)}catch{}
+ location.reload();
+}
+$('outBtn').onclick=()=>signOutHere();
 
 /* ---------- board data ---------- */
 let boardSubs=[],userSubs=[];
 const stop=list=>{list.forEach(f=>{try{f()}catch{}});list.length=0};
 function startBoard(){
  if(gateState==='board')return;
- gate('board','');ready=false;status('connecting');
- boardSubs.push(onSnapshot(collection(db,'tasks'),s=>{
+ gate('board','');ready=false;status('');
+ sync={pending:0,fromCache:true,since:Date.now()};renderSync();
+ boardSubs.push(onSnapshot(collection(db,'tasks'),{includeMetadataChanges:true},s=>{
+  sync.pending=s.docs.filter(d=>d.metadata.hasPendingWrites).length+(s.metadata.hasPendingWrites&&!s.docs.some(d=>d.metadata.hasPendingWrites)?1:0);
+  if(statusKey==='loadErr'&&!s.metadata.fromCache)status('');
+  sync.fromCache=s.metadata.fromCache;
+  renderSync();
+  if(ready&&!s.docChanges().length)return; // only the sync state changed
   const m=new Map();s.docs.forEach(d=>m.set(d.id,{...d.data(),id:d.id}));tasks=m;
-  if(!ready){ready=true;status(navigator.onLine?'':'offline',!navigator.onLine)}
-  render();
+  ready=true;render();
  },e=>status('loadErr',true,errMsg(e))));
  boardSubs.push(onSnapshot(doc(db,'meta','people'),s=>{if(s.exists()){people={...people,...s.data()};renderPeople();render()}},()=>{}));
+ navigator.storage?.persist?.().catch(()=>{}); // ask the browser not to clear the offline copy
 }
 function stopBoard(){stop(boardSubs);tasks=new Map();ready=false;render()}
-const fail=e=>status('saveErr',true,errMsg(e));
-function save(t){tasks.set(t.id,t);render();const {id,...r}=t;setDoc(doc(db,'tasks',id),r).catch(fail)}
+// A change to a task someone else deleted meanwhile is refused by the server; say so plainly.
+const fail=(e,id)=>setTimeout(()=>{
+ if(e?.code==='not-found'||(id&&!tasks.has(id)))toast(L().goneElsewhere);
+ else status('saveErr',true,errMsg(e));
+},800);
+// New tasks are written whole. Edits send only the fields that changed, so two people
+// editing different things on the same task (even offline) keep both changes.
+function create(t){tasks.set(t.id,t);render();const {id,...r}=t;setDoc(doc(db,'tasks',id),r).catch(fail)}
+function patch(id,fields){
+ const t=tasks.get(id);if(!t||!Object.keys(fields).length)return;
+ tasks.set(id,{...t,...fields});render();
+ updateDoc(doc(db,'tasks',id),{...fields,updated:Date.now()}).catch(e=>fail(e,id));
+}
 function remove(id){tasks.delete(id);render();deleteDoc(doc(db,'tasks',id)).catch(fail)}
 
-/* ---------- who is signed in, and are they allowed ---------- */
-onAuthStateChanged(auth,async u=>{
- stop(userSubs);stopBoard();users=[];renderAccess();
+/* ---------- who is signed in, and are they allowed ----------
+   The last known answer is remembered on this device, so an approved person goes straight
+   to the board (offline too) while the server confirms it in the background. */
+const accessKey=uid=>'eisen-access-'+uid;
+onAuthStateChanged(auth,u=>{
+ stop(userSubs);stopBoard();users=[];watchingUsers=false;renderAccess();
  me=u;isAdmin=false;
  if(!u){gate('signedOut');return}
- gate('loading','');
- try{isAdmin=(await getDoc(doc(db,'admins',u.uid))).exists()}catch{isAdmin=false}
- if(me!==u)return; // signed out or switched while we waited
- if(isAdmin){startBoard();watchUsers();return}
- const ref=doc(db,'users',u.uid);
- userSubs.push(onSnapshot(ref,s=>{
-  if(!s.exists()){
-   setDoc(ref,{email:u.email||'',name:u.displayName||'',photo:u.photoURL||'',status:'pending',requestedAt:serverTimestamp()})
+ let known={};try{known=JSON.parse(localStorage.getItem(accessKey(u.uid))||'{}')||{}}catch{}
+ let admin=known.admin===true,status_=known.status||null,adminSure=false,userSure=false,asked=false;
+ const decide=()=>{
+  if(me!==u)return;
+  isAdmin=admin;
+  try{localStorage.setItem(accessKey(u.uid),JSON.stringify({admin,status:status_}))}catch{}
+  if(admin||status_==='approved'){startBoard();if(admin)watchUsers();renderGate();return}
+  if(adminSure&&userSure&&!status_&&!asked){
+   asked=true;
+   setDoc(doc(db,'users',u.uid),{email:u.email||'',name:u.displayName||'',photo:u.photoURL||'',status:'pending',requestedAt:serverTimestamp()})
     .catch(e=>gate('error',errMsg(e)));
-   gate('pending');return;
   }
-  const st=s.data().status;
-  if(st==='approved')startBoard();
-  else{stopBoard();gate(st==='denied'?'denied':'pending')}
+  if(!adminSure||!userSure){if(gateState!=='board')gate('loading','');return}
+  stopBoard();gate(status_==='denied'?'denied':'pending');
+ };
+ gate('loading','');decide();
+ userSubs.push(onSnapshot(doc(db,'admins',u.uid),{includeMetadataChanges:true},s=>{
+  if(s.exists()){admin=true;adminSure=true}
+  else if(!s.metadata.fromCache){admin=false;adminSure=true}
+  decide();
+ },()=>{admin=false;adminSure=true;decide()}));
+ userSubs.push(onSnapshot(doc(db,'users',u.uid),{includeMetadataChanges:true},s=>{
+  if(s.exists()){status_=s.data().status;userSure=true}
+  else if(!s.metadata.fromCache){status_=null;userSure=true}
+  decide();
  },e=>gate('error',errMsg(e))));
 });
 
 /* ---------- admin: approve people ---------- */
+let watchingUsers=false;
 function watchUsers(){
+ if(watchingUsers)return;watchingUsers=true;
  userSubs.push(onSnapshot(collection(db,'users'),s=>{
   users=s.docs.map(d=>({id:d.id,...d.data()})).filter(u=>u.id!==me?.uid);renderAccess();
  },()=>{}));
@@ -477,7 +582,7 @@ document.querySelectorAll('form.add').forEach(f=>f.addEventListener('submit',e=>
  e.preventDefault();
  const q=f.dataset.q,inp=$('add-'+q),title=inp.value.trim();if(!title)return;
  const max=Math.max(0,...[...tasks.values()].filter(t=>t.q===q).map(t=>t.order||0));
- save({id:newId(),title,q,who:$('who-'+q).value,due:'',notes:'',done:false,order:max+1,created:Date.now()});
+ create({id:newId(),title,q,who:$('who-'+q).value,due:'',notes:'',done:false,order:max+1,created:Date.now()});
  inp.value='';inp.focus();
 }));
 
@@ -486,11 +591,11 @@ $('filter').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('showDone').addEventListener('change',e=>{showDone=e.target.checked;render()});
 
 /* ---------- card clicks ---------- */
-let suppress=false,editing=null;
+let suppress=false,editing=null,editingOrig=null;
 $('matrix').addEventListener('change',e=>{
  if(e.target.type!=='checkbox')return;const id=e.target.closest('.card').dataset.id,t=tasks.get(id);if(!t)return;
- save({...t,done:e.target.checked});
- if(e.target.checked&&!showDone)toast(L().done+t.title,()=>save({...tasks.get(id),done:false}));
+ patch(id,{done:e.target.checked});
+ if(e.target.checked&&!showDone)toast(L().done+t.title,()=>patch(id,{done:false}));
 });
 $('matrix').addEventListener('click',e=>{
  if(suppress){suppress=false;return}
@@ -498,25 +603,26 @@ $('matrix').addEventListener('click',e=>{
  const b=e.target.closest('.t');if(!b)return;openEdit(b.closest('.card').dataset.id);
 });
 function openEdit(id){
- const t=tasks.get(id);if(!t)return;editing=id;
+ const t=tasks.get(id);if(!t)return;editing=id;editingOrig={...t};
  $('e-title').value=t.title;$('e-q').value=t.q;$('e-who').value=t.who||'';$('e-due').value=t.due||'';$('e-notes').value=t.notes||'';
  $('edit').showModal();
 }
 $('editForm').addEventListener('submit',e=>{
- e.preventDefault();const t=tasks.get(editing);if(!t){$('edit').close();return}
- const q=$('e-q').value;let order=t.order;
- if(q!==t.q)order=Math.max(0,...[...tasks.values()].filter(x=>x.q===q).map(x=>x.order||0))+1;
- const n={...t,title:$('e-title').value.trim()||t.title,q,order,who:$('e-who').value,due:$('e-due').value,notes:$('e-notes').value.trim()};
- save(n);$('edit').close();
+ e.preventDefault();const t=tasks.get(editing),o=editingOrig;if(!t||!o){$('edit').close();if(!t)toast(L().goneElsewhere);return}
+ // Only send what was changed in this dialog, so edits made elsewhere meanwhile are kept.
+ const next={title:$('e-title').value.trim()||o.title,q:$('e-q').value,who:$('e-who').value,due:$('e-due').value,notes:$('e-notes').value.trim()};
+ const ch={};for(const k in next)if(next[k]!==(o[k]??''))ch[k]=next[k];
+ if(ch.q)ch.order=Math.max(0,...[...tasks.values()].filter(x=>x.q===ch.q).map(x=>x.order||0))+1;
+ patch(editing,ch);$('edit').close();
 });
 $('e-cancel').onclick=()=>$('edit').close();
-function delTask(id){const t=tasks.get(id);if(!t)return;remove(id);toast(L().deleted+t.title,()=>save(t))}
+function delTask(id){const t=tasks.get(id);if(!t)return;remove(id);toast(L().deleted+t.title,()=>create(t))}
 $('e-del').onclick=()=>{$('edit').close();delTask(editing)};
 
 /* ---------- names ---------- */
 $('namesBtn').onclick=()=>{$('n-h').value=people.h;$('n-a').value=people.a;$('names').showModal()};
 $('n-cancel').onclick=()=>$('names').close();
-$('namesForm').addEventListener('submit',e=>{e.preventDefault();people={h:$('n-h').value.trim()||people.h,a:$('n-a').value.trim()||people.a};setDoc(doc(db,'meta','people'),people).catch(fail);renderPeople();render();$('names').close()});
+$('namesForm').addEventListener('submit',e=>{e.preventDefault();people={h:$('n-h').value.trim()||people.h,a:$('n-a').value.trim()||people.a};setDoc(doc(db,'meta','people'),people,{merge:true}).catch(fail);renderPeople();render();$('names').close()});
 
 /* ---------- drag and drop ---------- */
 let drag=null;const ph=document.createElement('li');ph.className='ph';
@@ -560,7 +666,7 @@ function endDrag(commit){
   const prev=sib(ph.previousElementSibling,'previousElementSibling'),next=sib(ph.nextElementSibling,'nextElementSibling');
   const po=prev?tasks.get(prev.dataset.id)?.order??0:null,no=next?tasks.get(next.dataset.id)?.order??0:null;
   const order=po==null&&no==null?1:po==null?no-1:no==null?po+1:(po+no)/2;
-  ph.remove();save({...t,q:d.quad.dataset.q,order});
+  ph.remove();patch(d.id,{q:d.quad.dataset.q,order});
  }else{ph.remove();render()}
  if(pending){pending=false;render()}
 }
@@ -570,7 +676,16 @@ addEventListener('pointercancel',()=>endDrag(false));
 applyLang();
 
 /* ---------- offline support and install ---------- */
-if('serviceWorker' in navigator&&!local)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+let installEvt=null;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(ios&&!standalone)$('installBtn').hidden=false;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('installBtn').hidden=false});
+addEventListener('appinstalled',()=>{installEvt=null;$('installBtn').hidden=true});
+$('installBtn').onclick=async()=>{
+ if(installEvt){installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$('installBtn').hidden=true}
+ else $('installDlg').showModal();
+};
 </script>
 </body>
 </html>

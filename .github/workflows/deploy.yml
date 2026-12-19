@@ -26,6 +26,9 @@ jobs:
       - run: npm run build
       - name: Security rules tests (Firestore emulator)
         run: npm test
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end tests (approval, offline, sync)
+        run: npm run test:e2e
 
   deploy:
     needs: test
