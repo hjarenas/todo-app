@@ -1,0 +1,16 @@
+{
+  "name": "todo-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/firebase.js --bundle --format=esm --minify --target=es2020 --outfile=public/vendor/firebase.js",
+    "emulators": "npm run build && firebase emulators:start --project demo-todo",
+    "test": "firebase emulators:exec --only firestore --project demo-todo \"node --test tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1"
+  }
+}

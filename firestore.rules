@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// Access model
+// - Anyone can sign in with Google, but signing in alone grants nothing.
+// - On first sign-in the app creates users/{uid} with status "pending".
+// - An admin (a document at admins/{uid}, created by hand in the Firebase console)
+//   sets status to "approved" or "denied" from the app's Access panel.
+// - Only admins and approved users can read or write the board.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isApproved() {
+      return isAdmin() || (
+        signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    // Admins are managed only in the Firebase console.
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+
+      // A person can only ask for access for themselves, as pending, with their real email.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'photo', 'status', 'requestedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.requestedAt == request.time;
+
+      // Only admins change someone's status.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt', 'decidedBy'])
+        && request.resource.data.status in ['pending', 'approved', 'denied'];
+
+      allow delete: if isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isApproved();
+      allow create, update: if isApproved()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 500
+        && request.resource.data.q in ['do', 'plan', 'hand', 'drop'];
+      allow delete: if isApproved();
+    }
+
+    // Shared board settings, such as the two names in the title.
+    match /meta/{docId} {
+      allow read, write: if isApproved();
+    }
+  }
+}
