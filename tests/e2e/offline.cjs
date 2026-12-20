@@ -121,7 +121,9 @@ const titles = async (p, q) => p.$$eval(`#l-${q} .card .t`, els => els.map(e => 
 
   // 8. Signing out wipes the local copy
   await h.unroute('**/__/firebase/init.json');
-  await h.click('#outBtn'); await h.waitForSelector('#signInBtn', { timeout: 15000 });
+  // signing out reloads the page to wipe the local copy; wait for that reload
+  await Promise.all([h.waitForEvent('load', { timeout: 15000 }), h.click('#outBtn')]);
+  await h.waitForSelector('#signInBtn', { timeout: 15000 });
   const left = await h.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('eisen-access')));
   check('sign out forgets access on this device', left.length === 0, JSON.stringify(left));
 
