@@ -35,6 +35,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: deploy
+    permissions:
+      contents: read
+      id-token: write # lets GitHub prove to Google which repo and branch is deploying
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,8 +46,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # No stored key: GitHub gets a short-lived Google token (see scripts/setup-github-deploy.sh).
       - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - name: Deploy site and security rules
         run: npx firebase deploy --only hosting,firestore:rules --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive

@@ -23,16 +23,20 @@ and syncs live between devices. You can install it on a phone from the browser.
 4. **Build → Hosting → Get started** (just click through, deploys come from GitHub).
 5. Note the **project ID** (Project settings → General).
 
-### 2. Let GitHub deploy
-1. In the [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts) for the
-   same project, create a service account named `github-deploy` with these roles:
-   **Firebase Hosting Admin**, **Firebase Rules Admin**, **Service Usage Consumer**
-   (or simply **Firebase Admin**).
-2. Open it → **Keys → Add key → JSON**, and download the file.
-3. In this repo on GitHub, **Settings → Secrets and variables → Actions**:
-   - **Secrets** tab → `FIREBASE_SERVICE_ACCOUNT` = the whole JSON file's contents.
-   - **Variables** tab → `FIREBASE_PROJECT_ID` = your project ID.
-4. Re-run the latest **Test and deploy** workflow (or push to `main`).
+### 2. Let GitHub deploy (no keys or secrets)
+GitHub gets short-lived Google tokens through Workload Identity Federation, only for
+pushes to `main` of this repo. There is no key file to download or store.
+
+1. Open [Google Cloud Shell](https://shell.cloud.google.com) with the same Google account.
+2. Run, with your project ID:
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/hjarenas/todo-app/main/scripts/setup-github-deploy.sh
+   bash setup-github-deploy.sh YOUR_PROJECT_ID
+   ```
+3. It prints three values. In this repo on GitHub, **Settings → Secrets and variables → Actions →
+   Variables tab → New repository variable**, add each:
+   `FIREBASE_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
+4. Push to `main` (or re-run the latest **Test and deploy** workflow).
    The site is then live at `https://<project-id>.web.app`.
 
 ### 3. Point todo.arenas.rocks at it
