@@ -29,6 +29,16 @@ button{cursor:pointer}
 
 header{border-bottom:6px solid var(--ink)}
 header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;padding-top:22px;padding-bottom:16px}
+.top{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.iconbtn{position:relative;border:2px solid var(--ink);background:none;border-radius:999px;width:42px;height:42px;display:grid;place-items:center;flex:none}
+.badge.dot{position:absolute;top:-3px;right:-3px;min-width:12px;width:12px;height:12px;padding:0;border:2px solid var(--bg)}
+.menu{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.menu .tools{flex-direction:column;align-items:stretch;gap:10px}
+.menu .btn{justify-content:center;min-height:46px}
+.menu .seg{align-self:flex-start}
+.menu label.tog{min-height:46px;flex-direction:row;font-size:16px;padding:0 4px}
+dialog.sheet{width:min(360px,calc(100vw - 24px))}
+#menuWho{font-size:16px;font-weight:600;color:var(--mute);overflow-wrap:anywhere}
 h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0}
 .sub{margin:6px 0 0;color:var(--mute)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -66,7 +76,26 @@ main{padding:18px 0 40px}
 .qh p{margin:2px 0 0;font-size:14px;opacity:.85}
 .qh .n{font-weight:800;font-size:24px}
 .q-do{--qc:var(--red)}.q-plan{--qc:var(--blue)}.q-hand{--qc:var(--amber);--qt:#111318}.q-drop{--qc:var(--black)}
-@media(max-width:720px){.matrix{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.axis{display:none}.quad{min-height:0}}
+@media(max-width:720px){
+ .matrix{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:10px}.axis{display:none}.quad{min-height:0}
+ /* compact phone header: title, sync dot and menu on one row, filter below */
+ header{border-bottom-width:4px}
+ header .wrap{padding-top:10px;padding-bottom:10px;gap:8px;display:block}
+ .head{margin-bottom:8px}
+ .top{flex-wrap:nowrap;gap:10px}
+ h1{font-size:20px;line-height:1.2;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .card{padding:6px 8px 6px 2px}.body{padding-top:5px}
+ #intro{display:none!important}
+ .sync[data-state=ok] #syncText{display:none}
+ .sync{min-height:0;font-size:13px;flex:none;max-width:45vw}
+ .sync #syncText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #toolbar{display:block}
+ #filter{display:flex;width:100%}
+ #filter button{flex:1;min-height:36px;padding:0 6px;font-size:15px}
+ main{padding-top:12px}
+ .qh{padding:9px 12px}.qh h2{font-size:18px}.qh p{font-size:13px}.qh .n{font-size:20px}
+ .gate{margin-top:16px}
+}
 
 /* sign-in and approval screen */
 .gate{max-width:520px;margin:40px auto;border:3px solid var(--ink);border-radius:18px;overflow:hidden}
@@ -134,24 +163,29 @@ dialog input,dialog select,dialog textarea{min-height:44px;border:1px solid var(
 
 <header>
  <div class="wrap">
-  <div>
-   <h1 id="title">Hector &amp; Alexandra's priorities</h1>
+  <div class="head">
+   <div class="top">
+    <h1 id="title">Hector &amp; Alexandra's priorities</h1>
+    <span class="sync" id="sync" role="status" aria-live="polite" hidden data-state="busy"><i></i><span id="syncText"></span></span>
+    <button class="iconbtn" id="menuBtn" type="button" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span class="badge dot" id="menuBadge" hidden></span></button>
+   </div>
    <p class="sub" data-i="intro" id="intro" hidden>Drag tasks between quadrants. Tap a task to edit, assign or move it.</p>
   </div>
-  <div class="tools">
-   <span id="boardTools" class="tools" hidden>
-    <div class="seg" role="group" aria-label="Show tasks for" id="filter"></div>
-    <label class="tog"><input type="checkbox" id="showDone"> <span data-i="showDone">Show done</span></label>
-    <button class="btn" id="namesBtn" type="button" data-i="names">Names</button>
-   </span>
-   <span class="sync" id="sync" role="status" aria-live="polite" hidden data-state="busy"><i></i><span id="syncText"></span></span>
-   <button class="btn" id="installBtn" type="button" hidden data-i="install">Install app</button>
-   <button class="btn" id="accessBtn" type="button" hidden><span data-i="access">Access</span><span class="badge" id="pendingCount" hidden>0</span></button>
-   <div class="seg" role="group" aria-label="Language" id="lang">
-    <button type="button" data-l="en" aria-pressed="true">EN</button>
-    <button type="button" data-l="de" aria-pressed="false">DE</button>
+  <div class="tools" id="toolbar">
+   <div class="seg" role="group" aria-label="Show tasks for" id="filter" hidden></div>
+   <div class="tools" id="extras">
+    <span id="boardTools" class="tools" hidden>
+     <label class="tog"><input type="checkbox" id="showDone"> <span data-i="showDone">Show done</span></label>
+     <button class="btn" id="namesBtn" type="button" data-i="names">Names</button>
+    </span>
+    <button class="btn" id="installBtn" type="button" hidden data-i="install">Install app</button>
+    <button class="btn" id="accessBtn" type="button" hidden><span data-i="access">Access</span><span class="badge" id="pendingCount" hidden>0</span></button>
+    <div class="seg" role="group" aria-label="Language" id="lang">
+     <button type="button" data-l="en" aria-pressed="true">EN</button>
+     <button type="button" data-l="de" aria-pressed="false">DE</button>
+    </div>
+    <button class="btn" id="outBtn" type="button" hidden><img class="me" id="meImg" alt="" hidden referrerpolicy="no-referrer"><span data-i="signOut">Sign out</span></button>
    </div>
-   <button class="btn" id="outBtn" type="button" hidden><img class="me" id="meImg" alt="" hidden referrerpolicy="no-referrer"><span data-i="signOut">Sign out</span></button>
   </div>
  </div>
 </header>
@@ -223,6 +257,16 @@ dialog input,dialog select,dialog textarea{min-height:44px;border:1px solid var(
  </form>
 </dialog>
 
+<dialog id="menuDlg" class="sheet">
+ <form method="dialog">
+  <div class="acts top">
+   <h3 id="menuWho"></h3>
+   <button type="submit" class="btn" data-i="close">Close</button>
+  </div>
+  <div id="menuSlot" class="menu"></div>
+ </form>
+</dialog>
+
 <dialog id="installDlg">
  <form method="dialog">
   <div class="acts top">
@@ -262,7 +306,7 @@ const T={
   gOffline:"You're offline. Connect to the internet to sign in.",gOfflineWait:"You're offline. Connect once to finish signing in on this device.",
   install:'Install app',installTitle:'Install on this phone',ios1:'Open this page in Safari.',ios2:'Tap the Share button (the square with an arrow).',ios3:'Choose “Add to Home Screen”, then “Add”.',iosAfter:'It then opens like an app, full screen, and works offline.',
   saveErr:"Couldn't save: ",loadErr:"Couldn't load tasks: ",
-  signOut:'Sign out',access:'Access',accessTitle:'Who can use this board',accessIntro:'People who sign in wait here until you approve them.',close:'Close',
+  signOut:'Sign out',menu:'Menu',access:'Access',accessTitle:'Who can use this board',accessIntro:'People who sign in wait here until you approve them.',close:'Close',
   pendingH:'Waiting for approval',approvedH:'Has access',deniedH:'Denied',noOne:'No one yet.',
   approve:'Approve',deny:'Deny',revoke:'Remove access',forget:'Delete request',requested:'Asked ',you:'(you, admin)',
   loading:'Loading…',
@@ -284,7 +328,7 @@ const T={
   gOffline:'Du bist offline. Verbinde dich mit dem Internet, um dich anzumelden.',gOfflineWait:'Du bist offline. Verbinde dich einmal, um die Anmeldung auf diesem Gerät abzuschließen.',
   install:'App installieren',installTitle:'Auf diesem Handy installieren',ios1:'Öffne diese Seite in Safari.',ios2:'Tippe auf „Teilen“ (das Quadrat mit Pfeil).',ios3:'Wähle „Zum Home-Bildschirm“, dann „Hinzufügen“.',iosAfter:'Danach öffnet sie sich wie eine App, im Vollbild, und funktioniert offline.',
   saveErr:'Speichern fehlgeschlagen: ',loadErr:'Aufgaben konnten nicht geladen werden: ',
-  signOut:'Abmelden',access:'Zugang',accessTitle:'Wer diese Liste nutzen darf',accessIntro:'Neue Personen warten hier, bis du sie freigibst.',close:'Schließen',
+  signOut:'Abmelden',menu:'Menü',access:'Zugang',accessTitle:'Wer diese Liste nutzen darf',accessIntro:'Neue Personen warten hier, bis du sie freigibst.',close:'Schließen',
   pendingH:'Wartet auf Freigabe',approvedH:'Hat Zugang',deniedH:'Abgelehnt',noOne:'Noch niemand.',
   approve:'Freigeben',deny:'Ablehnen',revoke:'Zugang entziehen',forget:'Anfrage löschen',requested:'Angefragt ',you:'(du, Admin)',
   loading:'Wird geladen…',
@@ -371,7 +415,7 @@ function applyLang(){
   $('who-'+k).setAttribute('aria-label',t.assignTo);$('addb-'+k).textContent=t.add;
  }
  const eq=$('e-q'),v=eq.value;eq.innerHTML=QK.map(k=>`<option value="${k}">${esc(t.q[k][0])}</option>`).join('');eq.value=v||'do';
- $('filter').setAttribute('aria-label',t.showFor);
+ $('filter').setAttribute('aria-label',t.showFor);$('menuBtn').setAttribute('aria-label',t.menu);
  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));
  showStatus();renderSync();renderPeople();render();renderGate();renderAccess();
 }
@@ -387,7 +431,7 @@ function whoHtml(w){
  if(w==='h')return `<span class="who"><span class="av">${ini(people.h)}</span>${esc(people.h)}</span>`;
  if(w==='a')return `<span class="who"><span class="av a">${ini(people.a)}</span>${esc(people.a)}</span>`;
  if(w==='both')return `<span class="who"><span class="av">${ini(people.h)}</span><span class="av a">${ini(people.a)}</span>${t.both}</span>`;
- return `<span>${t.unassigned}</span>`;
+ return '';
 }
 const match=t=>filter==='all'||t.who===filter||(filter!=='both'&&t.who==='both');
 function render(){
@@ -400,7 +444,7 @@ function render(){
    <span class="grip" title="${l.dragMove}">${grip}</span>
    <input type="checkbox" ${t.done?'checked':''} aria-label="${l.markDone}">
    <div class="body"><button type="button" class="t">${esc(t.title)}</button>
-   <div class="meta">${whoHtml(t.who)}${t.due?`<span class="${late?'late':''}">${late?l.overdue:l.dueOn}${esc(fmt(t.due))}</span>`:''}</div>
+   ${t.who||t.due?`<div class="meta">${whoHtml(t.who)}${t.due?`<span class="${late?'late':''}">${late?l.overdue:l.dueOn}${esc(fmt(t.due))}</span>`:''}</div>`:''}
    ${t.notes?`<div class="note">${esc(t.notes)}</div>`:''}</div>
    <button type="button" class="x" aria-label="${l.del}" title="${l.del}">${bin}</button></li>`}).join(''):`<li class="empty">${l.nothing}</li>`;
  }
@@ -433,7 +477,7 @@ setInterval(()=>{if(gateState==='board'&&sync.fromCache)renderSync()},2000);
 function renderGate(){
  const t=L(),g=$('gateIn');
  const onBoard=gateState==='board';
- $('gate').hidden=onBoard;$('board').hidden=!onBoard;$('boardTools').hidden=!onBoard;$('intro').hidden=!onBoard;$('sync').hidden=!onBoard;
+ $('gate').hidden=onBoard;$('board').hidden=!onBoard;$('boardTools').hidden=!onBoard;$('filter').hidden=!onBoard;$('menuWho').textContent=me?.email||'';$('intro').hidden=!onBoard;$('sync').hidden=!onBoard;
  $('outBtn').hidden=!me;$('accessBtn').hidden=!isAdmin;
  if(me?.photoURL){$('meImg').src=me.photoURL;$('meImg').hidden=false}else $('meImg').hidden=true;
  $('outBtn').title=me?t.signedInAs+(me.email||''):'';
@@ -546,7 +590,7 @@ function watchUsers(){
 }
 function renderAccess(){
  const t=L(),n=users.filter(u=>u.status==='pending').length;
- $('pendingCount').textContent=n;$('pendingCount').hidden=!n;
+ $('pendingCount').textContent=n;$('pendingCount').hidden=!n;$('menuBadge').hidden=!n;
  const when=u=>u.requestedAt?.toDate?t.requested+u.requestedAt.toDate().toLocaleDateString(lang==='de'?'de-DE':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
  const card=(u,btns)=>`<li class="person" data-uid="${esc(u.id)}">
   ${u.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:`<span class="av">${ini(u.name||u.email)}</span>`}
@@ -675,8 +719,35 @@ addEventListener('pointercancel',()=>endDrag(false));
 
 applyLang();
 
-/* ---------- offline support and install ---------- */
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+/* ---------- phone menu ----------
+   On narrow screens the secondary controls move into the ⋯ menu (same buttons, same handlers). */
+const narrow=matchMedia('(max-width:720px)');
+function placeExtras(){
+ (narrow.matches?$('menuSlot'):$('toolbar')).appendChild($('extras'));
+ $('menuBtn').hidden=!narrow.matches;
+ if(!narrow.matches&&$('menuDlg').open)$('menuDlg').close();
+}
+narrow.addEventListener('change',placeExtras);placeExtras();
+$('menuBtn').onclick=()=>$('menuDlg').showModal();
+$('menuSlot').addEventListener('click',e=>{if(e.target.closest('#namesBtn,#accessBtn,#installBtn,#outBtn'))$('menuDlg').close()});
+
+/* ---------- offline support, updates and install ----------
+   After a deploy the new version downloads in the background; once it is ready the app
+   reloads itself at a quiet moment (no dialog open, nothing being typed or dragged). */
+if('serviceWorker' in navigator){
+ const updating=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.register('/sw.js').then(reg=>{
+  const check=()=>reg.update().catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+  setInterval(check,60*60*1000);
+ }).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!updating)return; // first install, nothing to refresh
+  const quiet=()=>!document.querySelector('dialog[open]')&&!(drag&&drag.started)&&!(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)&&document.activeElement.value);
+  const tryReload=()=>quiet()?location.reload():setTimeout(tryReload,2000);
+  tryReload();
+ });
+}
 let installEvt=null;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(ios&&!standalone)$('installBtn').hidden=false;

@@ -115,7 +115,9 @@ const titles = async (p, q) => p.$$eval(`#l-${q} .card .t`, els => els.map(e => 
   // 7. Install button shows on iPhone
   const ic = await browser.newContext({ ...require('playwright').devices['iPhone 15'] });
   const ip = await ic.newPage(); await ip.goto(URL); await ip.waitForSelector('#signInBtn');
-  check('iPhone shows Install button', await ip.isVisible('#installBtn'));
+  check('phone header is compact', (await ip.evaluate(() => document.querySelector('header').getBoundingClientRect().height)) < 140);
+  await ip.click('#menuBtn'); await ip.waitForSelector('#menuDlg[open]');
+  check('iPhone shows Install button in the menu', await ip.isVisible('#menuSlot #installBtn'));
   await ip.click('#installBtn'); await ip.waitForSelector('#installDlg[open]');
   OUT && await ip.screenshot({ path: OUT + 'o3-ios-install.png' });
 

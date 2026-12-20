@@ -79,7 +79,7 @@ async function makeAdmin(uid) {
 
   // mobile view + German
   const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const mp = await m.newPage(); await mp.goto(URL); await mp.click('#lang [data-l=de]'); await mp.waitForSelector('#signInBtn');
+  const mp = await m.newPage(); await mp.goto(URL); await mp.click('#menuBtn'); await mp.click('#lang [data-l=de]'); await mp.click('#menuDlg button[type=submit]'); await mp.waitForSelector('#signInBtn');
   OUT && await mp.screenshot({ path: OUT + '5-mobile-de.png' });
 
   console.log('errors:', errors.length ? errors : 'none');

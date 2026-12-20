@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/firebase.js --bundle --format=esm --minify --target=es2020 --outfile=public/vendor/firebase.js && node scripts/build-sw.mjs",
+    "build": "esbuild src/firebase.js --bundle --format=esm --minify --target=es2020 --outfile=public/vendor/firebase.js && node scripts/build-sw.mjs && node --check public/sw.js",
     "emulators": "npm run build && firebase emulators:start --project demo-todo",
     "test": "firebase emulators:exec --only firestore --project demo-todo \"node --test tests/*.test.mjs\"",
     "test:e2e": "firebase emulators:exec --only auth,firestore,hosting --project demo-todo \"node tests/e2e/approval.cjs && node tests/e2e/offline.cjs\""
