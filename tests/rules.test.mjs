@@ -111,3 +111,13 @@ test('approved people cannot see or approve other requests', async () => {
   await assertFails(getDoc(doc(as(ALICE), 'users/mallory')));
   await assertFails(updateDoc(doc(as(ALICE), 'users/mallory'), { status: 'approved' }));
 });
+
+test('browsers can never touch the MCP connector\'s sign-in data', async () => {
+  await approve('alice');
+  for (const u of [ALICE, ADMIN]) {
+    for (const c of ['mcpTokens', 'mcpCodes', 'mcpClients', 'mcpAuthRequests']) {
+      await assertFails(getDoc(doc(as(u), `${c}/x`)));
+      await assertFails(setDoc(doc(as(u), `${c}/x`), { uid: u.uid }));
+    }
+  }
+});

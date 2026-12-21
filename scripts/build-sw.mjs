@@ -10,10 +10,10 @@ const walk = d => readdirSync(d).flatMap(f => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 const files = walk(root)
-  .filter(p => !p.endsWith('sw.js') && !relative(root, p).startsWith('.'))
+  .filter(p => !p.endsWith('sw.js') && !p.endsWith('connect.html') && !relative(root, p).startsWith('.'))
   .sort();
 const hash = createHash('sha256');
-for (const f of files) hash.update(f).update(readFileSync(f));
+for (const f of [...files, 'src/sw.js']) hash.update(f).update(readFileSync(f));
 const version = hash.digest('hex').slice(0, 12);
 const shell = ['/', ...files.filter(f => !f.endsWith('index.html')).map(f => '/' + relative(root, f))];
 

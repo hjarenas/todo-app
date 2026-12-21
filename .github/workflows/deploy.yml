@@ -23,11 +23,12 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: npm ci
+      - run: npm ci --prefix functions
       - run: npm run build
       - name: Security rules tests (Firestore emulator)
         run: npm test
       - run: npx playwright install --with-deps chromium
-      - name: End-to-end tests (approval, offline, sync)
+      - name: End-to-end tests (approval, offline, sync, MCP)
         run: npm run test:e2e
 
   deploy:
@@ -45,11 +46,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix functions
       - run: npm run build
       # No stored key: GitHub gets a short-lived Google token (see scripts/setup-github-deploy.sh).
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-      - name: Deploy site and security rules
-        run: npx firebase deploy --only hosting,firestore:rules --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+      - name: Deploy site, security rules and the MCP server
+        # --force: lets the deploy set up Artifact Registry clean-up (old builds would otherwise cost storage)
+        run: npx firebase deploy --only hosting,firestore:rules,functions --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive --force

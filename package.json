@@ -6,10 +6,11 @@
     "build": "esbuild src/firebase.js --bundle --format=esm --minify --target=es2020 --outfile=public/vendor/firebase.js && node scripts/build-sw.mjs && node --check public/sw.js",
     "emulators": "npm run build && firebase emulators:start --project demo-todo",
     "test": "firebase emulators:exec --only firestore --project demo-todo \"node --test tests/*.test.mjs\"",
-    "test:e2e": "firebase emulators:exec --only auth,firestore,hosting --project demo-todo \"node tests/e2e/approval.cjs && node tests/e2e/offline.cjs\""
+    "test:e2e": "firebase emulators:exec --only auth,firestore,hosting,functions --project demo-todo \"node tests/e2e/approval.cjs && node tests/e2e/offline.cjs && node tests/e2e/mcp.cjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "esbuild": "^0.28.2",
     "firebase": "^13.5.1",
     "firebase-tools": "^16.0.1",

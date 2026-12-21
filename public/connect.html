@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connect to your priorities</title>
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111318,#eef0f4);--mute:light-dark(#5b6170,#9aa1b0);--soft:light-dark(#f4f5f7,#141820);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--black:light-dark(#111318,#3a4150)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;padding:16px}
+.box{max-width:480px;margin:8vh auto 0;border:3px solid var(--ink);border-radius:18px;overflow:hidden}
+.bands{display:grid;grid-template-columns:repeat(4,1fr);height:14px}
+.bands i:nth-child(1){background:var(--red)}.bands i:nth-child(2){background:var(--blue)}.bands i:nth-child(3){background:var(--amber)}.bands i:nth-child(4){background:var(--black)}
+.in{padding:24px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:26px;line-height:1.2;font-weight:800}
+p{margin:0;color:var(--mute)}
+ul{margin:0;padding-left:20px;color:var(--mute)}
+strong{color:var(--ink)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:2px solid var(--ink);border-radius:999px;min-height:48px;padding:0 20px;font-weight:800;background:none;color:var(--ink)}
+button.solid{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:default}
+.err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="box"><div class="bands"><i></i><i></i><i></i><i></i></div>
+ <div class="in">
+  <h1 id="h">Connect to your priorities</h1>
+  <p id="intro"></p>
+  <ul id="can" hidden></ul>
+  <p id="who" hidden></p>
+  <div class="acts">
+   <button type="button" class="solid" id="signIn" hidden></button>
+   <button type="button" class="solid" id="allow" hidden></button>
+   <button type="button" id="other" hidden></button>
+   <button type="button" id="deny" hidden></button>
+  </div>
+  <p class="err" id="err" hidden></p>
+ </div>
+</div>
+<script type="module">
+import { initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+  onAuthStateChanged, signOut, connectAuthEmulator, signInWithCredential } from '/vendor/firebase.js';
+
+const de = (navigator.language || '').toLowerCase().startsWith('de');
+const T = de ? {
+  intro: c => `${c} möchte auf eure gemeinsame Prioritäten-Liste zugreifen. Damit kann es:`,
+  can: ['Aufgaben ansehen', 'Aufgaben hinzufügen, ändern, verschieben und abhaken', 'Aufgaben löschen'],
+  signIn: 'Mit Google anmelden', allow: 'Erlauben', deny: 'Abbrechen', other: 'Anderes Konto',
+  who: e => `Angemeldet als <strong>${e}</strong>.`, expired: 'Diese Anfrage ist abgelaufen. Starte die Verbindung in Claude neu.',
+  notApproved: 'Dieses Google-Konto hat noch keinen Zugang zur Liste. Bitte zuerst in der App freigeben lassen.',
+  done: 'Erledigt. Du kannst zu Claude zurückkehren.'
+} : {
+  intro: c => `${c} wants to use your shared priorities board. It will be able to:`,
+  can: ['see your tasks', 'add, change, move and tick off tasks', 'delete tasks'],
+  signIn: 'Sign in with Google', allow: 'Allow', deny: 'Cancel', other: 'Use another account',
+  who: e => `Signed in as <strong>${e}</strong>.`, expired: 'This request has expired. Start connecting again from Claude.',
+  notApproved: "This Google account doesn't have access to the board yet. Ask to be approved in the app first.",
+  done: 'Done. You can go back to Claude.'
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const show = (id, on = true) => { $(id).hidden = !on; };
+const error = m => { $('err').textContent = m; show('err', !!m); };
+const reqId = new URLSearchParams(location.search).get('req') || '';
+
+// Same Firebase setup as the app.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+let cfg = null;
+try { cfg = JSON.parse(localStorage.getItem('eisen-cfg') || 'null'); } catch {}
+if (!cfg) try { cfg = await (await fetch('/__/firebase/init.json')).json(); } catch {}
+cfg = cfg || {};
+if (local) cfg = { apiKey: 'demo-key', authDomain: location.host, ...cfg, projectId: cfg.projectId || 'demo-todo' };
+else if (!/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) cfg.authDomain = location.host;
+const auth = getAuth(initializeApp(cfg));
+const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+if (local) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  window.__testSignIn = (email, name) => signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, name, email_verified: true })));
+}
+getRedirectResult(auth).catch(e => error(e.message));
+
+$('signIn').textContent = T.signIn; $('allow').textContent = T.allow; $('deny').textContent = T.deny; $('other').textContent = T.other;
+$('can').innerHTML = T.can.map(c => `<li>${esc(c)}</li>`).join('');
+
+const r = await fetch('/oauth/request?req=' + encodeURIComponent(reqId)).then(x => x.ok ? x.json() : null).catch(() => null);
+if (!r) { $('intro').textContent = T.expired; }
+else {
+  $('intro').textContent = T.intro(r.client); show('can'); show('deny');
+  onAuthStateChanged(auth, u => {
+    error('');
+    show('signIn', !u); show('allow', !!u); show('other', !!u); show('who', !!u);
+    if (u) $('who').innerHTML = T.who(esc(u.email));
+  });
+}
+
+$('signIn').onclick = async () => {
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e?.code === 'auth/popup-blocked') return signInWithRedirect(auth, provider);
+    if (!/popup-closed|cancelled-popup/.test(e?.code || '')) error(e.message);
+  }
+};
+$('other').onclick = () => signOut(auth).then(() => $('signIn').click());
+
+async function answer(allow) {
+  error('');
+  for (const b of ['allow', 'deny', 'other']) $(b).disabled = true;
+  try {
+    const idToken = allow ? await auth.currentUser.getIdToken() : null;
+    const res = await fetch('/oauth/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ req: reqId, idToken, allow }) });
+    const j = await res.json();
+    if (j.redirect) { $('intro').textContent = T.done; show('can', false); location.href = j.redirect; return; }
+    error(j.error === 'not_approved' ? T.notApproved : j.error === 'expired' ? T.expired : (j.error_description || j.error));
+  } catch (e) { error(e.message); }
+  for (const b of ['allow', 'deny', 'other']) $(b).disabled = false;
+}
+$('allow').onclick = () => answer(true);
+$('deny').onclick = () => answer(false);
+</script>
+</body>
+</html>

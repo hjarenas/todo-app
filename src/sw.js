@@ -25,11 +25,13 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const same = url.origin === location.origin;
 
-  // Never touch Firebase's reserved paths (sign-in handler, project config).
-  if (same && url.pathname.startsWith('/__/')) return;
+  // Never touch Firebase's reserved paths (sign-in handler, project config), the MCP
+  // server and its sign-in pages: those always go straight to the network.
+  if (same && /^\/(__|oauth|mcp|internal|\.well-known|connect)(\/|$|\.)/.test(url.pathname)) return;
 
   // The page: try the network briefly so updates show up, otherwise use the saved copy.
   if (req.mode === 'navigate') {
+    if (!same || !['/', '/index.html'].includes(url.pathname)) return; // only the app itself works offline
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const saved = await cache.match('/');
